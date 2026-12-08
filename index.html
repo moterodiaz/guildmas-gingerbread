@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gingerbread Village · Guildmas</title>
+<meta name="description" content="An interactive gingerbread village for Factory's 12 Days of Guildmas.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
+<style>
+  :root {
+    --sky-top: #9cc9ea; --sky-bot: #e8f4fb; --ink: #3b2414;
+    --dough: #c47a3a; --dough-dark: #9a5a26; --icing: #fffdf8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Trebuchet MS", system-ui, sans-serif; color: var(--ink); }
+  body { background: linear-gradient(var(--sky-top), var(--sky-bot)); transition: background 1.2s; }
+  body.night { --sky-top: #0b1330; --sky-bot: #2b3a6b; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #snow { position: fixed; inset: 0; pointer-events: none; }
+  header {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+    background: rgba(255,253,248,.88); border: 3px dashed #d33; border-radius: 18px;
+    padding: 8px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.15); z-index: 2; max-width: 94vw;
+  }
+  h1 { font-size: 18px; margin: 0 6px 0 0; letter-spacing: .5px; }
+  button {
+    font: inherit; font-size: 14px; border: 0; border-radius: 999px; padding: 7px 12px; cursor: pointer;
+    background: #d33; color: #fff; box-shadow: 0 2px 0 #922;
+  }
+  button.alt { background: #2e8b57; box-shadow: 0 2px 0 #1d5c39; }
+  button[aria-pressed="true"] { outline: 3px solid #ffd447; }
+  #tip { transition: opacity 1s;
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 2;
+    background: rgba(255,253,248,.9); border-radius: 12px; padding: 6px 12px; font-size: 13px; text-align: center; max-width: 92vw;
+  }
+  .house { cursor: pointer; transition: transform .25s; transform-box: fill-box; transform-origin: bottom center; }
+  .house:hover { transform: translateY(-4px); }
+  .house:focus, .ginger:focus { outline: none; }
+  .house:focus-visible, .ginger:focus-visible { outline: 3px solid #ffd447; }
+  .window { fill: #3a2a1f; transition: fill .4s; }
+  .lit .window { fill: #ffd86b; filter: drop-shadow(0 0 6px #ffcf4a); }
+  .smoke { opacity: 0; }
+  .lit .smoke { animation: puff 3s linear infinite; }
+  .lit .smoke:nth-child(2) { animation-delay: 1s; }
+  .lit .smoke:nth-child(3) { animation-delay: 2s; }
+  @keyframes puff { 0% { opacity: .7; transform: translate(0,0) scale(.6); } 100% { opacity: 0; transform: translate(14px,-60px) scale(1.8); } }
+  .bulb { opacity: .35; }
+  .lights-on .bulb { animation: twinkle 1.2s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+  .ginger { cursor: pointer; transform-box: fill-box; transform-origin: bottom center; }
+  .ginger.hop { animation: hop .6s ease; }
+  @keyframes hop { 30% { transform: translateY(-26px) rotate(-8deg); } 60% { transform: translateY(0) rotate(4deg); } }
+  .placed { animation: drop .35s ease-out; }
+  @keyframes drop { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .aurora { opacity: 0; transition: opacity 1.5s; }
+  .night .aurora { opacity: .55; }
+  .stars { opacity: 0; transition: opacity 1.5s; }
+  .night .stars { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎄 Gingerbread Village</h1>
+  <button id="decorate" aria-pressed="false">🍬 Decorate</button>
+  <button id="lights" class="alt" aria-pressed="false">💡 String lights</button>
+  <button id="night" class="alt" aria-pressed="false">🌙 Night</button>
+  <button id="blizzard" class="alt" aria-pressed="false">❄️ Blizzard</button>
+  <button id="reset">↺ Reset</button>
+</header>
+<svg id="scene" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A gingerbread village in the snow">
+  <defs>
+    <pattern id="shingles" width="24" height="16" patternUnits="userSpaceOnUse">
+      <rect width="24" height="16" fill="#8c4f22"/>
+      <path d="M0 16 Q6 4 12 16 Q18 4 24 16" fill="#a5612c" stroke="#fffdf8" stroke-width="2"/>
+    </pattern>
+    <pattern id="candystripe" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="12" height="12" fill="#fff"/><rect width="6" height="12" fill="#e02b2b"/>
+    </pattern>
+    <linearGradient id="auroraG" x1="0" x2="1">
+      <stop offset="0" stop-color="#3cffb0" stop-opacity="0"/><stop offset=".5" stop-color="#3cffb0"/><stop offset="1" stop-color="#8a5cff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g class="stars" id="stars"></g>
+  <path class="aurora" d="M0 140 C200 60 400 200 600 110 S1000 60 1200 150 L1200 190 C1000 110 800 230 600 160 S200 120 0 190 Z" fill="url(#auroraG)"/>
+  <g id="hills">
+    <path d="M0 470 Q200 380 420 450 T820 430 T1200 450 V700 H0Z" fill="#eef6fb"/>
+    <path d="M0 540 Q300 480 600 530 T1200 520 V700 H0Z" fill="#ffffff"/>
+  </g>
+  <g id="houses"></g>
+  <g id="trees"></g>
+  <g id="gingers"></g>
+  <g id="candies"></g>
+</svg>
+<canvas id="snow"></canvas>
+<div id="tip">Click a house to light it up · click a gingerbread person to make them hop · turn on 🍬 Decorate and click anywhere to add candy</div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+const rand = (a, b) => a + Math.random() * (b - a);
+const CANDY_COLORS = ['#e02b2b', '#2e8b57', '#ffd447', '#4aa3ff', '#ff7ac6', '#9b5cff'];
+
+const stars = document.getElementById('stars');
+for (let i = 0; i < 90; i++) el('circle', { cx: rand(0, 1200), cy: rand(0, 330), r: rand(.6, 1.8), fill: '#fff' }, stars);
+
+const HOUSES = [
+  { x: 90,  w: 170, h: 120, roof: 'gable', name: 'The Bakery' },
+  { x: 300, w: 140, h: 170, roof: 'tower', name: 'Peppermint Tower' },
+  { x: 480, w: 220, h: 140, roof: 'gable', name: "Santa's Workshop" },
+  { x: 740, w: 150, h: 110, roof: 'round', name: 'Gumdrop Cottage' },
+  { x: 930, w: 180, h: 135, roof: 'gable', name: 'Cocoa Inn' },
+];
+const GROUND = 560;
+const housesG = document.getElementById('houses');
+
+function addLights(g, x1, y1, x2, y2, n) {
+  const sag = 10;
+  el('path', { d: `M${x1} ${y1} Q${(x1 + x2) / 2} ${(y1 + y2) / 2 + sag} ${x2} ${y2}`, stroke: '#2d4a2d', 'stroke-width': 2, fill: 'none' }, g);
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = x1 + (x2 - x1) * t;
+    const y = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * ((y1 + y2) / 2 + sag) + t * t * y2;
+    const b = el('circle', { cx: x, cy: y + 5, r: 4.5, fill: CANDY_COLORS[i % CANDY_COLORS.length], class: 'bulb' }, g);
+    b.style.animationDelay = `${(i % 4) * 0.3}s`;
+  }
+}
+
+function drawHouse(h, idx) {
+  const g = el('g', { class: 'house', tabindex: 0, role: 'button', 'aria-label': `${h.name}: toggle lights` }, housesG);
+  const top = GROUND - h.h, cx = h.x + h.w / 2;
+  el('rect', { x: h.x + h.w * .68, y: top - 70, width: 22, height: 50, fill: '#9a5a26', stroke: '#fffdf8', 'stroke-width': 3 }, g);
+  const smoke = el('g', { transform: `translate(${h.x + h.w * .68 + 11} ${top - 74})` }, g);
+  for (let i = 0; i < 3; i++) el('circle', { class: 'smoke', r: 9, fill: '#e9eef2' }, smoke);
+  el('rect', { x: h.x, y: top, width: h.w, height: h.h, fill: 'var(--dough)', stroke: 'var(--dough-dark)', 'stroke-width': 3, rx: 4 }, g);
+  el('path', { d: `M${h.x} ${top + 8} ${Array.from({ length: 10 }, (_, i) => `Q${h.x + h.w * (i + .5) / 10} ${top + 20} ${h.x + h.w * (i + 1) / 10} ${top + 8}`).join(' ')}`, stroke: 'var(--icing)', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, g);
+  if (h.roof === 'gable') {
+    el('path', { d: `M${h.x - 18} ${top + 4} L${cx} ${top - 80} L${h.x + h.w + 18} ${top + 4}Z`, fill: 'url(#shingles)', stroke: 'var(--icing)', 'stroke-width': 6, 'stroke-linejoin': 'round' }, g);
+    addLights(g, h.x - 14, top + 2, cx, top - 76, 6); addLights(g, cx, top - 76, h.x + h.w + 14, top + 2, 6);
+  } else if (h.roof === 'tower') {
+    el('path', { d: `M${h.x - 12} ${top + 4} L${cx} ${top - 120} L${h.x + h.w + 12} ${top + 4}Z`, fill: 'url(#candystripe)', stroke: 'var(--icing)', 'stroke-width': 6, 'stroke-linejoin': 'round' }, g);
+    el('circle', { cx, cy: top - 126, r: 10, fill: '#ffd447', stroke: '#fff', 'stroke-width': 3 }, g);
+    addLights(g, h.x - 8, top + 2, h.x + h.w + 8, top + 2, 8);
+  } else {
+    el('path', { d: `M${h.x - 14} ${top + 6} Q${cx} ${top - 110} ${h.x + h.w + 14} ${top + 6}Z`, fill: '#fffdf8', stroke: '#e6dccd', 'stroke-width': 3 }, g);
+    for (let i = 0; i < 7; i++) el('circle', { cx: h.x + 12 + i * (h.w - 24) / 6, cy: top - 20 - Math.sin(Math.PI * i / 6) * 40, r: 8, fill: CANDY_COLORS[i % CANDY_COLORS.length] }, g);
+    addLights(g, h.x - 10, top + 4, h.x + h.w + 10, top + 4, 7);
+  }
+  const doorW = 36, doorH = 56;
+  el('path', { d: `M${cx - doorW / 2} ${GROUND} V${GROUND - doorH + 18} A${doorW / 2} ${doorW / 2} 0 0 1 ${cx + doorW / 2} ${GROUND - doorH + 18} V${GROUND}Z`, fill: '#6b3a17', stroke: 'var(--icing)', 'stroke-width': 4 }, g);
+  el('circle', { cx: cx + 10, cy: GROUND - 24, r: 3, fill: '#ffd447' }, g);
+  const winY = top + 30, ws = 30;
+  [[h.x + 18, winY], [h.x + h.w - 18 - ws, winY]].forEach(([wx, wy]) => {
+    el('rect', { x: wx, y: wy, width: ws, height: ws, class: 'window', stroke: 'var(--icing)', 'stroke-width': 4, rx: 3 }, g);
+    el('path', { d: `M${wx + ws / 2} ${wy} V${wy + ws} M${wx} ${wy + ws / 2} H${wx + ws}`, stroke: 'var(--icing)', 'stroke-width': 3 }, g);
+  });
+  for (let i = 0; i < 4; i++) el('circle', { cx: h.x + 14 + i * (h.w - 28) / 3, cy: GROUND - 10, r: 6, fill: CANDY_COLORS[(i + idx) % CANDY_COLORS.length], stroke: '#fff', 'stroke-width': 2 }, g);
+  el('rect', { x: h.x - 6, y: GROUND - 2, width: h.w + 12, height: 10, rx: 5, fill: '#fff' }, g);
+  const toggle = () => g.classList.toggle('lit');
+  g.addEventListener('click', e => { if (!decorating) { e.stopPropagation(); toggle(); } });
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+}
+HOUSES.forEach(drawHouse);
+
+const treesG = document.getElementById('trees');
+[40, 270, 455, 715, 905, 1150].forEach((x, i) => {
+  const s = i % 2 ? 1 : .8, y = GROUND + 30;
+  const g = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, treesG);
+  el('rect', { x: -6, y: -10, width: 12, height: 20, fill: '#6b3a17' }, g);
+  [[-90, 44], [-62, 36], [-36, 28]].forEach(([ty, w]) => el('path', { d: `M${-w} ${ty + 34} L0 ${ty - 10} L${w} ${ty + 34}Z`, fill: '#2e8b57', stroke: '#fff', 'stroke-width': 3, 'stroke-linejoin': 'round' }, g));
+  el('path', { d: 'M0 -114 l4 9 10 1 -8 6 3 10 -9 -6 -9 6 3 -10 -8 -6 10 -1z', fill: '#ffd447' }, g);
+});
+
+const gingersG = document.getElementById('gingers');
+function drawGinger(x, y, s) {
+  const outer = el('g', { transform: `translate(${x} ${y}) scale(${s})` }, gingersG);
+  const g = el('g', { class: 'ginger', role: 'button', tabindex: 0, 'aria-label': 'Gingerbread person: hop' }, outer);
+  el('path', { d: 'M-10 -22 h20 l18 6 a5 5 0 0 1 -3 9 l-15 -4 v12 l10 22 a5 5 0 0 1 -9 4 l-11 -18 -11 18 a5 5 0 0 1 -9 -4 l10 -22 v-12 l-15 4 a5 5 0 0 1 -3 -9z', fill: 'var(--dough)', stroke: 'var(--dough-dark)', 'stroke-width': 2 }, g);
+  el('circle', { cx: 0, cy: -32, r: 14, fill: 'var(--dough)', stroke: 'var(--dough-dark)', 'stroke-width': 2 }, g);
+  el('circle', { cx: -5, cy: -35, r: 2, fill: '#3b2414' }, g); el('circle', { cx: 5, cy: -35, r: 2, fill: '#3b2414' }, g);
+  el('path', { d: 'M-6 -27 q6 5 12 0', stroke: '#fff', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }, g);
+  [-14, -6, 2].forEach((cy, i) => el('circle', { cx: 0, cy, r: 3, fill: CANDY_COLORS[i] }, g));
+  el('path', { d: 'M-24 -14 l6 2 M18 -12 l6 -2', stroke: '#fff', 'stroke-width': 2 }, g);
+  const hop = () => { g.classList.remove('hop'); void g.getBBox(); g.classList.add('hop'); };
+  g.addEventListener('click', e => { if (!decorating) { e.stopPropagation(); hop(); } });
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hop(); } });
+}
+[[230, 615, 1], [430, 625, .9], [720, 618, 1.1], [1060, 622, .95]].forEach(a => drawGinger(...a));
+
+let decorating = false;
+const candiesG = document.getElementById('candies');
+const scene = document.getElementById('scene');
+function svgPoint(evt) {
+  const p = scene.createSVGPoint(); p.x = evt.clientX; p.y = evt.clientY;
+  return p.matrixTransform(scene.getScreenCTM().inverse());
+}
+function placeCandy(x, y) {
+  const kind = Math.floor(Math.random() * 3), c = CANDY_COLORS[Math.floor(Math.random() * CANDY_COLORS.length)];
+  const g = el('g', { transform: `translate(${x} ${y})` }, candiesG);
+  const inner = el('g', { class: 'placed' }, g);
+  if (kind === 0) {
+    el('path', { d: 'M-9 6 Q-9 -10 0 -10 Q9 -10 9 6Z', fill: c, stroke: '#fff', 'stroke-width': 2 }, inner);
+  } else if (kind === 1) {
+    el('circle', { r: 10, fill: '#fff', stroke: c, 'stroke-width': 2 }, inner);
+    el('path', { d: 'M0 -10 A10 10 0 0 1 10 0 L0 0Z M0 10 A10 10 0 0 1 -10 0 L0 0Z', fill: c }, inner);
+  } else {
+    el('path', { d: 'M0 14 V-6 a7 7 0 0 1 14 0', stroke: 'url(#candystripe)', 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round', transform: `rotate(${rand(-30, 30)})` }, inner);
+  }
+}
+scene.addEventListener('click', e => {
+  if (!decorating) return;
+  const { x, y } = svgPoint(e);
+  placeCandy(x, y);
+});
+
+const toggleBtn = (id, fn) => {
+  const b = document.getElementById(id);
+  b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); fn(on); });
+};
+toggleBtn('decorate', on => { decorating = on; scene.style.cursor = on ? 'copy' : ''; });
+toggleBtn('lights', on => housesG.classList.toggle('lights-on', on));
+toggleBtn('night', on => { document.body.classList.toggle('night', on); scene.classList.toggle('night', on); });
+toggleBtn('blizzard', on => { snow.target = on ? 600 : 160; snow.wind = on ? 2.2 : .4; });
+document.getElementById('reset').addEventListener('click', () => {
+  candiesG.replaceChildren();
+  housesG.querySelectorAll('.lit').forEach(h => h.classList.remove('lit'));
+});
+
+const canvas = document.getElementById('snow'), ctx = canvas.getContext('2d');
+const snow = { flakes: [], target: 160, wind: .4 };
+function resize() { canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio; ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
+addEventListener('resize', resize); resize();
+const newFlake = (top) => ({ x: rand(-50, innerWidth), y: top ? -10 : rand(0, innerHeight), r: rand(1, 3.5), v: rand(.5, 1.6), p: rand(0, 6.28) });
+function tick() {
+  while (snow.flakes.length < snow.target) snow.flakes.push(newFlake(snow.flakes.length > 40));
+  if (snow.flakes.length > snow.target) snow.flakes.length = snow.target;
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (const f of snow.flakes) {
+    f.p += .02; f.y += f.v * (1 + snow.wind * .3); f.x += Math.sin(f.p) * .5 + snow.wind;
+    if (f.y > innerHeight + 5 || f.x > innerWidth + 50) Object.assign(f, newFlake(true));
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.28); ctx.fill();
+  }
+  requestAnimationFrame(tick);
+}
+setTimeout(() => { document.getElementById('tip').style.opacity = 0; }, 9000);
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) tick();
+</script>
+</body>
+</html>
